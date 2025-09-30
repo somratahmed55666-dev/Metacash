@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <title>Cashmate Mini App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <script async="async" data-cfasync="false" src="//tg-sdk.monetag.com/js/sdk.js" data-zone-id="YOUR_MONETAG_ZONE_ID"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-database-compat.js"></script>
+    
+    <style>
+        /* ==================================== */
+        /* কাস্টম ডিজাইন CSS - জিল্মিলি কালো ও নেভি ব্লু */
+        /* ==================================== */
+        :root {
+            --tg-theme-bg-color: #121212; 
+            --tg-theme-text-color: #ffffff;
+            --tg-theme-link-color: #00bfff;
+            --navy-blue: #003366;
+            --dark-card: #002147; 
+            --jhilmili-gradient: linear-gradient(135deg, #1f1f1f 0%, #000000 100%);
+            --footer-bg: #000d1a; /* ফুটারে ডার্কার নেভি ব্লু */
+            --active-color: #00bfff;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            text-align: center; 
+            margin: 0; 
+            background: var(--jhilmili-gradient);
+            color: var(--tg-theme-text-color); 
+            min-height: 100vh; 
+            padding-bottom: 60px; /* Footer height */
+        }
+        .container { 
+            max-width: 600px; 
+            margin: 0 auto; 
+            padding: 10px; 
+            box-sizing: border-box; 
+        }
+        h2 { color: white; padding-bottom: 5px; margin-top: 25px; font-size: 1.5em; }
+        .card { 
+            background-color: var(--dark-card);
+            padding: 15px; 
+            border-radius: 12px; 
+            margin-top: 15px; 
+            text-align: left; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            border: 1px solid #005090;
+        }
+        .main-button, .action-button, .wallet-btn { 
+            background-color: #3b5998; /* নেভি ব্লু */
+            color: #ffffff; 
+            padding: 12px 20px; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            margin: 5px 0;
+            width: 100%;
+            font-weight: bold;
+        }
+        .wallet-input, .number-input { 
+            width: calc(100% - 22px); 
+            padding: 10px; 
+            margin-bottom: 10px; 
+            border: 1px solid #005090; 
+            border-radius: 6px; 
+            box-sizing: border-box; 
+            background-color: #0d0d0d;
+            color: #ffffff;
+        }
+        .error { color: #ff6347; margin-top: 10px; font-weight: bold; }
+        #main-content { display: none; }
+        
+        /* === নতুন UI ডিজাইন === */
+        .tab-content { display: none; padding-bottom: 20px; }
+        .tab-content.active { display: block; }
+
+        /* Footer Navigation */
+        .footer-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            background-color: var(--footer-bg);
+            box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            border-top: 1px solid #005090;
+        }
+        .footer-nav button {
+            background: none;
+            border: none;
+            color: var(--tg-theme-hint-color);
+            padding: 10px 0;
+            flex-grow: 1;
+            font-size: 14px;
+            cursor: pointer;
+            transition: color 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .footer-nav button.active {
+            color: var(--active-color);
+        }
+        .footer-nav i {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        /* Wallet Card Design */
+        .wallet-card-container {
+            background: linear-gradient(135deg, var(--navy-blue) 0%, #001f3f 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            position: relative;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5);
+        }
+        .withdraw-icon {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: #ff6347; 
+            color: white;
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1.2em;
+        }
+        .wallet-list li {
+            background-color: #003050;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            font-size: 1.1em;
+        }
+        .delete-btn {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+            margin-left: 10px;
+        }
+        .balance-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding: 10px 0;
+            border-top: 1px solid #003050;
+        }
+        .balance-info div {
+            flex: 1;
+            text-align: center;
+        }
+        .balance-info .value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #00bfff;
+        }
+
+    </style>
+</head>
+<body>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <div class="container">
+        
+        <div id="gate-screen">
+             <h2 style="color: white;">অ্যাপটি ব্যবহার করার আগে</h2>
+            <p style="color: var(--tg-theme-hint-color);">এই অ্যাপটি ব্যবহার করার জন্য আপনাকে আমাদের টেলিগ্রাম চ্যানেলে যুক্ত হতে হবে।</p>
+            <a href="https://t.me/cashmate66" target="_blank">
+                <button class="main-button" style="background-color: #007bff;">চ্যানেলে যুক্ত হন</button>
+            </a>
+            <p style="margin-top: 20px; color: var(--tg-theme-hint-color);">যুক্ত হওয়ার পর আবার অ্যাপটি খুলুন বা **"প্রবেশ করুন"** বাটনে ক্লিক করুন।</p>
+            <button class="action-button" onclick="checkSubscriptionStatus()">প্রবেশ করুন</button>
+            <p style="margin-top: 20px;"><a href="#" onclick="showAdminLogin(event)" style="color: #4a90e2;">অ্যাডমিন লগইন</a></p>
+        </div>
+
+        <div id="admin-login-screen" style="display: none; padding-top: 50px;">
+             <h2 style="color: white;">🛡️ অ্যাডমিন প্যানেল প্রবেশ</h2>
+            <input type="password" id="admin-password" class="wallet-input" placeholder="পাসওয়ার্ড দিন">
+            <button class="main-button" onclick="attemptAdminLogin()">প্রবেশ করুন</button>
+            <p class="error" id="admin-login-error"></p>
+            <p style="margin-top: 20px;"><a href="#" onclick="hideAdminLogin(event)" style="color: #4a90e2;">ইউজার প্যানেলে ফিরে যান</a></p>
+        </div>
+
+        <div id="main-content">
+            
+            <div id="dashboard-tab" class="tab-content active">
+                <h2>📊 ড্যাশবোর্ড</h2>
+                
+                <div class="card">
+                    <h3 style="color: white; margin-top: 0;">💵 বর্তমান অ্যাকাউন্ট স্ট্যাটাস</h3>
+                    <div class="balance-info">
+                        <div>
+                            <p style="color: var(--tg-theme-hint-color); margin: 0;">মূল ব্যালেন্স</p>
+                            <p class="value" id="current-balance">৳ 0.00</p>
+                        </div>
+                        <div style="border-left: 1px solid #003050;">
+                            <p style="color: var(--tg-theme-hint-color); margin: 0;">রেফারেল উপার্জন</p>
+                            <p class="value" id="referral-balance">৳ 0.00</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3 style="color: white; margin-top: 0;">📹 বিজ্ঞাপন দেখুন ও উপার্জন করুন</h3>
+                    <p style="color: var(--tg-theme-hint-color);">প্রতি সফল বিজ্ঞাপনের জন্য পাবেন: ৳6</p>
+                    <button class="main-button" id="viewAdBtn" onclick="showAdFunction()" style="background-color: #28a745;">বিজ্ঞাপন দেখুন</button>
+                </div>
+            </div>
+
+            <div id="wallet-tab" class="tab-content">
+                <h2>💰 ওয়ালেট ম্যানেজমেন্ট</h2>
+
+                <div class="wallet-card-container">
+                    <div class="card-header">
+                        <h3>সেভ করা ওয়ালেটসমূহ</h3>
+                        <span id="wallet-count-display" style="font-size: 1.5em; font-weight: bold;">(0/3)</span>
+                    </div>
+                    <div class="withdraw-icon" onclick="showWithdrawModal()">
+                        <i class="fas fa-hand-holding-usd"></i>
+                    </div>
+
+                    <ul id="wallet-list-display" class="wallet-list">
+                        <li style="color: var(--tg-theme-hint-color);">কোনো ওয়ালেট সেভ করা নেই।</li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <h3 style="color: white; margin-top: 0;">নতুন ওয়ালেট যোগ করুন</h3>
+                    <p id="wallet-status" style="margin-top: 10px; color: #4a90e2; font-weight: bold;">সর্বোচ্চ ৩টি ওয়ালেট যোগ করা যাবে।</p>
+                    
+                    <select id="payment-method" class="wallet-input">
+                        <option value="none">পেমেন্ট মাধ্যম নির্বাচন করুন</option>
+                        <option value="bkash">বিকাশ</option>
+                        <option value="nagad">নগদ</option>
+                    </select>
+                    <input type="number" id="wallet-number-input" class="number-input" placeholder="+88 সহ ১১-ডিজিটের মোবাইল নাম্বার" maxlength="11">
+                    <button class="wallet-btn" onclick="addWallet()" style="background-color: #00bfff;">ওয়ালেট যোগ করুন</button>
+                </div>
+            </div>
+
+            <div id="referral-tab" class="tab-content">
+                <h2>🤝 আপনার রেফারেল</h2>
+                <div class="card">
+                    <p style="color: var(--tg-theme-hint-color);">আপনার রেফারেল কোড: <span id="user-referral-code" style="color: #00bfff; font-weight: bold;">Loading...</span></p>
+                    <p style="color: var(--tg-theme-hint-color);">আপনার **ইউনিক রেফারেল লিংক**:</p>
+                    <span id="user-referral-link-display" style="display: block; margin: 10px 0; padding: 10px; border: 1px dashed #4a90e2; word-wrap: break-word;">Loading...</span>
+                    <button class="action-button" onclick="copyReferralLink()" style="background-color: #6f42c1;">লিংক কপি করুন</button>
+                    <p>মোট রেফারেল: <span id="current-referrals" style="color: #00bfff; font-weight: bold;">0</span> জন</p>
+                    <p>প্রতি রেফারেলের জন্য পাবেন: <span style="font-weight: bold; color: #00bfff;">৳24</span> (উইথড্রলের সময়)</p>
+                    <p style="color: #ff6347;">উইথড্র করার জন্য **আরো <span id="ref-needed" style="font-weight: bold;">23</span> টি** রেফারেল প্রয়োজন।</p>
+                </div>
+            </div>
+
+            <div id="withdraw-modal" style="display: none; padding-top: 20px;">
+                <div class="card" style="background-color: #003050;">
+                    <h2 style="color: white; margin-top: 0;">💸 উইথড্রয়াল রিকুয়েস্ট</h2>
+                    <p style="color: var(--tg-theme-hint-color);">নূন্যতম উইথড্র: ৳500 | সর্বোচ্চ উইথড্র: ৳1000</p>
+                    
+                    <label for="withdraw-wallet-select" style="display: block; margin-bottom: 5px;">পেমেন্ট ওয়ালেট নির্বাচন করুন:</label>
+                    <select id="withdraw-wallet-select" class="wallet-input">
+                        <option value="none">প্রথমে ওয়ালেট সেভ করুন</option>
+                    </select>
+
+                    <input type="number" id="withdraw-amount" class="wallet-input" placeholder="উইথড্র পরিমাণ (৳500-৳1000)">
+                    <p class="error" id="withdraw-error"></p>
+                    <button class="wallet-btn" onclick="requestWithdrawal()" style="background-color: #ffc107; color: black;">উইথড্র রিকুয়েস্ট করুন</button>
+                    <button class="wallet-btn" onclick="hideWithdrawModal()" style="background-color: #dc3545; margin-top: 10px;">বন্ধ করুন</button>
+                </div>
+            </div>
+            
+            <div class="footer-nav">
+                <button id="nav-dashboard" class="active" onclick="switchTab('dashboard')">
+                    <i class="fas fa-home"></i> ড্যাশবোর্ড
+                </button>
+                <button id="nav-wallet" onclick="switchTab('wallet')">
+                    <i class="fas fa-wallet"></i> ওয়ালেট
+                </button>
+                <button id="nav-referral" onclick="switchTab('referral')">
+                    <i class="fas fa-users"></i> রেফারেল
+                </button>
+            </div>
+        </div>
+        
+        <div id="admin-panel" style="display: none;">
+            </div>
+
+    </div>
+
+    <script>
+        // ======================================================
+        // FIREBASE INITIALIZATION & CONFIG
+        // ======================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCQiJMQrW-nxbF10TcPzyKnsVoqW4QKnJg",
+            authDomain: "cash-mate-3dccc.firebaseapp.com",
+            projectId: "cash-mate-3dccc",
+            databaseURL: "https://cash-mate-3dccc-default-rtdb.asia-southeast1.firebasedatabase.app",
+            storageBucket: "cash-mate-3dccc.firebasestorage.app",
+            messagingSenderId: "927592872113",
+            appId: "1:927592872113:web:ad6d90632d2b7585c20a90",
+            measurementId: "G-C4JNW950XL"
+        };
+
+        const app = firebase.initializeApp(firebaseConfig);
+        const database = firebase.database(app); 
+        const dbRefFunc = database.ref.bind(database);
+        
+        // ======================================================
+        // কনফিগারেশন
+        // ======================================================
+        const YOUR_BOT_USERNAME = "Cashmate";
+        const ADMIN_TELEGRAM_ID = "7156752824"; 
+        const ADMIN_PASSWORD = "Nokia123456";
+
+        const MIN_REFERRALS_FOR_WITHDRAW = 23;
+        const EARN_PER_AD = 6; 
+        const EARN_PER_REFERRAL = 24; // প্রতি রেফারেলের জন্য 24 টাকা
+        const MIN_WITHDRAW = 500; 
+        const MAX_WITHDRAW = 1000; 
+        const MAX_WALLETS = 3; 
+
+        let tgUserId = null; 
+        let dbRef = null; 
+        let userData = { balance: 0, referrals: 0, wallets: [] }; 
+
+        // ======================================================
+        // TAB SWITCHING LOGIC
+        // ======================================================
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.footer-nav button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            document.getElementById(`nav-${tabName}`).classList.add('active');
+            document.getElementById('withdraw-modal').style.display = 'none'; // Ensure modal is closed
+            Telegram.WebApp.ready();
+        }
+
+        window.showWithdrawModal = function() {
+            document.getElementById('withdraw-modal').style.display = 'block';
+            document.getElementById('dashboard-tab').classList.remove('active');
+            document.getElementById('wallet-tab').classList.remove('active');
+            document.getElementById('referral-tab').classList.remove('active');
+            Telegram.WebApp.ready();
+        }
+
+        window.hideWithdrawModal = function() {
+            document.getElementById('withdraw-modal').style.display = 'none';
+            switchTab('wallet'); // Return to wallet tab
+        }
+
+        // ======================================================
+        // CORE FIREBASE & UI LOGIC
+        // ======================================================
+
+        function initializeFirebase() {
+            if (!tgUserId) return; 
+            dbRef = dbRefFunc('users/' + tgUserId);
+            dbRef.on('value', (snapshot) => { 
+                const data = snapshot.val();
+                if (data) {
+                    userData = {
+                        balance: data.balance || 0,
+                        referrals: data.referrals || 0,
+                        wallets: data.wallets || [] 
+                    };
+                } else {
+                    // New User Setup: Set initial data and create auto-referral ID
+                    dbRef.set(userData).then(() => {
+                        createAutoReferralID(tgUserId);
+                    });
+                }
+                updateUI();
+            });
+        }
+        
+        function createAutoReferralID(newUserId) {
+             const userRef = dbRefFunc('user_id_map');
+             userRef.child(newUserId).once('value', (snapshot) => {
+                 if (!snapshot.exists()) {
+                     // Check current count and assign next sequential number
+                     const countRef = dbRefFunc('user_count');
+                     countRef.transaction((currentCount) => {
+                         const nextId = (currentCount || 0) + 1;
+                         userRef.child(newUserId).set(nextId);
+                         return nextId;
+                     }, (error, committed, snapshot) => {
+                         if (error) { console.error("Referral ID creation failed:", error); }
+                         else if (committed) { console.log("New sequential ID created:", snapshot.val()); }
+                     });
+                 }
+             });
+        }
+
+        function saveUserData() {
+            if (dbRef) {
+                dbRef.update(userData)
+                    .then(() => console.log("Data saved successfully"))
+                    .catch((error) => console.error("Data save failed:", error));
+            }
+        }
+        
+        window.updateUI = function() {
+            // Dashboard & Referral Tab Update
+            const refBalance = userData.referrals * EARN_PER_REFERRAL;
+            document.getElementById('current-balance').textContent = `৳ ${userData.balance.toFixed(2)}`;
+            document.getElementById('referral-balance').textContent = `৳ ${refBalance.toFixed(2)}`;
+            document.getElementById('current-referrals').textContent = userData.referrals;
+            
+            const remainingRefs = Math.max(0, MIN_REFERRALS_FOR_WITHDRAW - userData.referrals);
+            document.getElementById('ref-needed').textContent = remainingRefs;
+            
+            // Auto Referral Link Update
+            dbRefFunc('user_id_map/' + tgUserId).once('value').then(snapshot => {
+                const sequentialId = snapshot.val();
+                if (sequentialId) {
+                    const customLink = `https://t.me/${YOUR_BOT_USERNAME}?start=${sequentialId}`;
+                    document.getElementById('user-referral-link-display').textContent = customLink;
+                } else {
+                    document.getElementById('user-referral-link-display').textContent = `Loading...`;
+                }
+            });
+
+
+            // Multi-Wallet UI Update
+            const listDisplay = document.getElementById('wallet-list-display');
+            const selectWithdrawal = document.getElementById('withdraw-wallet-select');
+            listDisplay.innerHTML = '';
+            selectWithdrawal.innerHTML = '<option value="none">পেমেন্ট ওয়ালেট নির্বাচন করুন</option>';
+
+            document.getElementById('wallet-count-display').textContent = `(${userData.wallets.length}/${MAX_WALLETS})`;
+
+            if (userData.wallets.length === 0) {
+                listDisplay.innerHTML = '<li style="color: var(--tg-theme-hint-color);">কোনো ওয়ালেট সেভ করা নেই।</li>';
+            } else {
+                userData.wallets.forEach((wallet, index) => {
+                    const listItem = document.createElement('li');
+                    const maskedNumber = `+88 ${wallet.number.substring(0, 5)} **** ${wallet.number.substring(9)}`;
+                    listItem.innerHTML = `
+                        <strong>${wallet.method.toUpperCase()}</strong>: 
+                        <span class="wallet-number-display">${maskedNumber}</span>
+                        <button class="delete-btn" onclick="deleteWallet(${index})">মুছে ফেলুন</button>
+                    `;
+                    listDisplay.appendChild(listItem);
+
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = `${wallet.method.toUpperCase()} (${maskedNumber})`;
+                    selectWithdrawal.appendChild(option);
+                });
+            }
+
+            const statusBox = document.getElementById('wallet-status');
+            if (userData.wallets.length >= MAX_WALLETS) {
+                 statusBox.textContent = `আপনি ইতিমধ্যে সর্বোচ্চ (${MAX_WALLETS}টি) ওয়ালেট যোগ করেছেন।`;
+                 statusBox.style.color = '#ff6347';
+            } else {
+                 statusBox.textContent = `আপনি আরও ${MAX_WALLETS - userData.wallets.length}টি ওয়ালেট যোগ করতে পারবেন।`;
+                 statusBox.style.color = '#4a90e2';
+            }
+        }
+
+        window.addWallet = function() {
+            const method = document.getElementById('payment-method').value;
+            let number = document.getElementById('wallet-number-input').value.trim();
+            const statusBox = document.getElementById('wallet-status');
+
+            if (userData.wallets.length >= MAX_WALLETS) {
+                 Telegram.WebApp.showAlert(`আপনি সর্বোচ্চ ${MAX_WALLETS}টি ওয়ালেট যোগ করতে পারবেন।`);
+                 return;
+            }
+            if (method === 'none') { statusBox.textContent = 'পেমেন্ট মাধ্যম নির্বাচন করুন।'; statusBox.style.color = '#ff6347'; return; }
+
+            if (number.startsWith('+88')) { number = number.substring(3); }
+
+            if (number.length !== 11 || !number.startsWith('0') || isNaN(number)) {
+                 statusBox.textContent = 'নাম্বারটি +88 সহ/ছাড়া ১১-ডিজিটের হতে হবে এবং 0 দিয়ে শুরু হতে হবে।'; statusBox.style.color = '#ff6347'; return;
+            }
+
+            const exists = userData.wallets.some(w => w.number === number && w.method === method);
+            if (exists) {
+                statusBox.textContent = 'এই ওয়ালেটটি ইতিমধ্যে যোগ করা আছে।'; statusBox.style.color = '#ff6347'; return;
+            }
+
+            const newWallet = { method: method, number: number };
+            userData.wallets.push(newWallet);
+            saveUserData();
+            
+            document.getElementById('wallet-number-input').value = '';
+            document.getElementById('payment-method').value = 'none';
+            Telegram.WebApp.showAlert(`${method} ওয়ালেট সফলভাবে যোগ করা হয়েছে!`);
+            updateUI();
+        }
+        
+        window.deleteWallet = function(index) {
+            if (confirm("আপনি কি নিশ্চিত যে এই ওয়ালেটটি মুছে ফেলবেন?")) {
+                userData.wallets.splice(index, 1);
+                saveUserData();
+                Telegram.WebApp.showAlert('ওয়ালেট সফলভাবে মুছে ফেলা হয়েছে।');
+                updateUI();
+            }
+        }
+
+        window.requestWithdrawal = function() {
+            const amount = parseFloat(document.getElementById('withdraw-amount').value);
+            const selectedIndex = document.getElementById('withdraw-wallet-select').value;
+            const errorBox = document.getElementById('withdraw-error');
+            errorBox.textContent = '';
+            
+            if (selectedIndex === 'none' || !userData.wallets[selectedIndex]) { errorBox.textContent = 'উইথড্র করার জন্য একটি ওয়ালেট নির্বাচন করুন।'; return; }
+            if (userData.referrals < MIN_REFERRALS_FOR_WITHDRAW) { errorBox.textContent = `উইথড্র করতে ${MIN_REFERRALS_FOR_WITHDRAW} টি রেফারেল প্রয়োজন।`; return; }
+            if (amount > userData.balance) { errorBox.textContent = 'পর্যাপ্ত ব্যালেন্স নেই।'; return; }
+            if (amount < MIN_WITHDRAW || amount > MAX_WITHDRAW) { errorBox.textContent = `৳${MIN_WITHDRAW} থেকে ৳${MAX_WITHDRAW}-এর মধ্যে হতে হবে।`; return; }
+
+            const selectedWallet = userData.wallets[selectedIndex];
+
+            userData.balance -= amount;
+            saveUserData(); 
+
+            const withdrawalData = {
+                userId: tgUserId,
+                amount: amount,
+                wallet: selectedWallet,
+                timestamp: new Date().toISOString(),
+                status: 'Pending'
+            };
+            const withdrawRef = dbRefFunc('withdrawals/' + Date.now());
+            withdrawRef.set(withdrawalData); 
+
+            Telegram.WebApp.showAlert(`৳${amount} উইথড্র রিকুয়েস্ট সফল হয়েছে!`);
+            hideWithdrawModal();
+        }
+        
+        window.showAdFunction = function() { 
+             // **Monetag অ্যাড ডিসপ্লে লজিক এখানে যুক্ত করুন**
+             userData.balance += EARN_PER_AD;
+             saveUserData();
+             Telegram.WebApp.showAlert(`৳${EARN_PER_AD} আপনার অ্যাকাউন্টে যোগ করা হয়েছে!`);
+        }
+        
+        window.copyReferralLink = function() { 
+            const link = document.getElementById('user-referral-link-display').textContent;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(link).then(() => {
+                    Telegram.WebApp.showAlert("রেফারেল লিংক কপি করা হয়েছে!");
+                });
+            } else {
+                Telegram.WebApp.showAlert("কপি করতে ব্যর্থ: ডিভাইস সাপোর্ট করে না।");
+            }
+        }
+        
+        // ======================================================
+        // INITIALIZATION
+        // ======================================================
+
+        window.checkSubscriptionStatus = function() {
+            document.getElementById('gate-screen').style.display = 'none';
+
+            if (window.Telegram && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) {
+                tgUserId = Telegram.WebApp.initDataUnsafe.user.id.toString(); 
+                document.getElementById('user-referral-code').textContent = tgUserId;
+
+                if (tgUserId === ADMIN_TELEGRAM_ID) {
+                    document.getElementById('admin-login-screen').style.display = 'block';
+                    return; 
+                }
+            } 
+            
+            document.getElementById('main-content').style.display = 'block';
+            switchTab('dashboard'); // Start on Dashboard
+            initializeFirebase(); 
+        }
+        
+        if (window.Telegram && window.Telegram.WebApp) {
+            Telegram.WebApp.ready();
+            if (Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.user) {
+                tgUserId = Telegram.WebApp.initDataUnsafe.user.id.toString();
+            }
+            document.getElementById('gate-screen').style.display = 'block';
+            document.getElementById('main-content').style.display = 'none';
+        } else {
+            checkSubscriptionStatus();
+        }
+    </script>
+</body>
+</html>
